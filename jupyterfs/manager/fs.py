@@ -328,7 +328,7 @@ class FSManager(FileContentsManager):
         if content is requested, will include a listing of the directory
         info (<Info>): FS Info object for file/dir at path
         """
-        from fs.errors import FSError, PermissionDenied
+        from fs.errors import FSError, OperationTimeout, PermissionDenied, RemoteConnectionError
 
         four_o_four = "directory does not exist: %r" % path
 
@@ -377,6 +377,10 @@ class FSManager(FileContentsManager):
                     # us from listing other entries
                     pass
                 except Exception as e:
+                    # A transport failure while retrieving fallback metadata
+                    # makes the listing incomplete, not just one child unreadable.
+                    if dir_entry is None and isinstance(e, (RemoteConnectionError, OperationTimeout)):
+                        raise
                     self.log.warning("Error stat-ing %s: %s", entry_path, e)
 
             try:

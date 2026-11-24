@@ -1,5 +1,12 @@
 import pytest
-from fs.errors import DirectoryExpected, OperationFailed, PermissionDenied, RemoteConnectionError, ResourceNotFound
+from fs.errors import (
+    DirectoryExpected,
+    OperationFailed,
+    OperationTimeout,
+    PermissionDenied,
+    RemoteConnectionError,
+    ResourceNotFound,
+)
 from fs.memoryfs import MemoryFS
 from fs.osfs import OSFS
 
@@ -246,6 +253,26 @@ def test_listing_propagates_unrelated_backend_error_without_fallback(monkeypatch
         with pytest.raises(RemoteConnectionError):
             FSManager(filesystem).get("")
         assert listdir_calls == []
+
+
+@pytest.mark.parametrize("error", [RemoteConnectionError, OperationTimeout])
+def test_listing_propagates_backend_error_during_metadata_fallback(monkeypatch, error):
+    with MemoryFS() as filesystem:
+        filesystem.writetext("healthy", "healthy")
+        original_getinfo = filesystem.getinfo
+
+        def failed_scandir(path, namespaces=None, page=None):
+            raise ResourceNotFound(path)
+
+        def getinfo(path, namespaces=None):
+            if path.strip("/") == "healthy":
+                raise error(path)
+            return original_getinfo(path, namespaces=namespaces)
+
+        monkeypatch.setattr(filesystem, "scandir", failed_scandir)
+        monkeypatch.setattr(filesystem, "getinfo", getinfo)
+        with pytest.raises(error):
+            FSManager(filesystem).get("")
 
 
 def test_child_metadata_error_classifier():
