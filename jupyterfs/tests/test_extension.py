@@ -34,3 +34,13 @@ class TestExtension:
         h._transforms = []
         h.current_user = h._jupyter_current_user = "blerg"
         await h.get()
+
+
+def test_shipped_server_config_enables_metamanager():
+    import json
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "js" / "src" / "extension" / "jupyter_server_config.d" / "jupyterfs.json"
+    server_app = json.loads(path.read_text())["ServerApp"]
+    assert server_app["contents_manager_class"] == "jupyterfs.metamanager.MetaManager"
+    assert server_app["jpserver_extensions"] == {"jupyterfs.extension": True}
