@@ -49,7 +49,9 @@ class MetaManagerShared:
 
         self.resources = []
         self._default_root_manager = self._jupyterfsConfig.root_manager_class(**self._kwargs)
-        self._managers = dict((("", self._default_root_manager),))
+        self._managers = {
+            "": self._default_root_manager,
+        }
 
         # copy kwargs to pyfs_kw, removing kwargs not relevant to pyfs
         self._pyfs_kw = pyfs_kw or {}
@@ -63,7 +65,9 @@ class MetaManagerShared:
         verbose = options.get("verbose", False)
 
         self.resources = []
-        managers = dict((("", self._default_root_manager),))
+        managers = {
+            "": self._default_root_manager,
+        }
 
         for resource in resources:
             # server side resources don't have a default 'auth' key
