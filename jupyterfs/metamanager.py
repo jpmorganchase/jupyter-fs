@@ -232,9 +232,6 @@ class MetaManagerHandler(APIHandler):
 
         return self._jupyterfsConfig
 
-    def _config_changed(self):
-        self._jupyterfsConfig
-
     def _validate_resource(self, resource):
         if self.fsconfig.resource_validators:
             for validator in self.fsconfig.resource_validators:
