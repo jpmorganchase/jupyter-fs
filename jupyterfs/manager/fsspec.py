@@ -98,11 +98,8 @@ class FSSpecManager(FileContentsManager):
         """
         # We treat entries with leading . in the name as hidden (unix convention)
         # We can (and should) check this even if the path does not exist
-        if PurePosixPath(path).name.startswith("."):
-            return True
-
         # TODO PyFilesystem implementation does more, perhaps we should as well
-        return False
+        return PurePosixPath(path).name.startswith(".")
 
     def is_hidden(self, path):
         """Does the API style path correspond to a hidden directory or file?
