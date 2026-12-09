@@ -305,7 +305,7 @@ class FSSpecManager(FileContentsManager):
             else:
                 model = self._file_model(path, content=content, format=format)
         except Exception as e:
-            raise web.HTTPError(400, path, reason=str(e))
+            raise web.HTTPError(400, path, reason=str(e)) from e
 
         return model
 
@@ -346,7 +346,7 @@ class FSSpecManager(FileContentsManager):
                 b64_bytes = content.encode("ascii")
                 bcontent = decodebytes(b64_bytes)
         except Exception as e:
-            raise web.HTTPError(400, f"Encoding error saving {path}: {e}")
+            raise web.HTTPError(400, f"Encoding error saving {path}: {e}") from e
         self._fs.pipe(path, bcontent)
 
     def save(self, model, path=""):
@@ -408,4 +408,4 @@ class FSSpecManager(FileContentsManager):
         except web.HTTPError:
             raise
         except Exception as e:
-            raise web.HTTPError(500, f"Unknown error renaming file: {old_path} {e}")
+            raise web.HTTPError(500, f"Unknown error renaming file: {old_path} {e}") from e

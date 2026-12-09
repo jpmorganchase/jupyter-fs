@@ -344,7 +344,7 @@ class FSManager(FileContentsManager):
                     # ignore http errors: they are already logged, and shouldn't prevent
                     # us from listing other entries
                     pass
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001 - one bad entry must not break the whole listing
                     self.log.warning("Error stat-ing %s: %s", dir_entry.make_path(path), e)
 
             model["format"] = "json"
@@ -452,8 +452,8 @@ class FSManager(FileContentsManager):
         if not info:
             try:
                 info = self._pyfilesystem_instance.getinfo(path, namespaces=("basic", "stat", "access", "details"))
-            except Exception:
-                raise web.HTTPError(404, f"No such file or directory: {path}")
+            except Exception as e:
+                raise web.HTTPError(404, f"No such file or directory: {path}") from e
 
         if info.is_dir:
             if type not in (None, "directory"):
@@ -499,7 +499,7 @@ class FSManager(FileContentsManager):
                 b64_bytes = content.encode("ascii")
                 bcontent = decodebytes(b64_bytes)
         except Exception as e:
-            raise web.HTTPError(400, f"Encoding error saving {path}: {e}")
+            raise web.HTTPError(400, f"Encoding error saving {path}: {e}") from e
 
         with self.perm_to_403(path):
             # Overwrite content if unchunked or for the first chunk
@@ -616,4 +616,4 @@ class FSManager(FileContentsManager):
         except web.HTTPError:
             raise
         except Exception as e:
-            raise web.HTTPError(500, f"Unknown error renaming file: {old_path} {e}")
+            raise web.HTTPError(500, f"Unknown error renaming file: {old_path} {e}") from e
