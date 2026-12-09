@@ -121,7 +121,7 @@ class FSManager(FileContentsManager):
             yield
         except PermissionDenied as e:
             path = path or e.path or "unknown file"
-            raise web.HTTPError(403, "Permission denied: %r" % path) from e
+            raise web.HTTPError(403, f"Permission denied: {path!r}") from e
 
     def __init__(self, fs, *args, default_writable=True, parent=None, **kwargs):
         super().__init__(parent=parent)
@@ -313,7 +313,7 @@ class FSManager(FileContentsManager):
         """
         from fs.errors import PermissionDenied
 
-        four_o_four = "directory does not exist: %r" % path
+        four_o_four = f"directory does not exist: {path!r}"
 
         if not info.is_dir:
             raise web.HTTPError(404, four_o_four)
@@ -334,7 +334,7 @@ class FSManager(FileContentsManager):
                         if self.allow_hidden or not self._is_path_hidden(dir_entry.make_path(path), dir_entry):
                             contents.append(
                                 self.get(
-                                    path="%s/%s" % (path, dir_entry.name),
+                                    path=f"{path}/{dir_entry.name}",
                                     content=False,
                                     info=dir_entry,
                                 )
@@ -363,7 +363,7 @@ class FSManager(FileContentsManager):
         """
         with self.perm_to_403(path):
             if not info.is_file:
-                raise web.HTTPError(400, "Cannot read non-file %s" % path)
+                raise web.HTTPError(400, f"Cannot read non-file {path}")
 
             bcontent = self._pyfilesystem_instance.readbytes(path)
 
@@ -376,7 +376,7 @@ class FSManager(FileContentsManager):
                 if format == "text":
                     raise web.HTTPError(
                         400,
-                        "%s is not UTF-8 encoded" % path,
+                        f"{path} is not UTF-8 encoded",
                         reason="bad format",
                     )
         return encodebytes(bcontent).decode("ascii"), "base64"
@@ -454,17 +454,17 @@ class FSManager(FileContentsManager):
             try:
                 info = self._pyfilesystem_instance.getinfo(path, namespaces=("basic", "stat", "access", "details"))
             except Exception:
-                raise web.HTTPError(404, "No such file or directory: %s" % path)
+                raise web.HTTPError(404, f"No such file or directory: {path}")
 
         if info.is_dir:
             if type not in (None, "directory"):
-                raise web.HTTPError(400, "%s is a directory, not a %s" % (path, type), reason="bad type")
+                raise web.HTTPError(400, f"{path} is a directory, not a {type}", reason="bad type")
             model = self._dir_model(path, content=content, info=info)
         elif type == "notebook" or (type is None and path.endswith(".ipynb")):
             model = self._notebook_model(path, content=content, info=info)
         else:
             if type == "directory":
-                raise web.HTTPError(400, "%s is not a directory" % path, reason="bad type")
+                raise web.HTTPError(400, f"{path} is not a directory", reason="bad type")
             model = self._file_model(path, content=content, format=format, info=info)
         return model
 
@@ -476,7 +476,7 @@ class FSManager(FileContentsManager):
             if not self._pyfilesystem_instance.exists(path):
                 self._pyfilesystem_instance.makedir(path)
             elif not self._pyfilesystem_instance.isdir(path):
-                raise web.HTTPError(400, "Not a directory: %s" % (path))
+                raise web.HTTPError(400, f"Not a directory: {path}")
             else:
                 self.log.debug("Directory %r already exists", path)
 
@@ -500,7 +500,7 @@ class FSManager(FileContentsManager):
                 b64_bytes = content.encode("ascii")
                 bcontent = decodebytes(b64_bytes)
         except Exception as e:
-            raise web.HTTPError(400, "Encoding error saving %s: %s" % (path, e))
+            raise web.HTTPError(400, f"Encoding error saving {path}: {e}")
 
         with self.perm_to_403(path):
             # Overwrite content if unchunked or for the first chunk
@@ -545,12 +545,12 @@ class FSManager(FileContentsManager):
             elif model["type"] == "directory":
                 self._save_directory(path, model)
             else:
-                raise web.HTTPError(400, "Unhandled contents type: %s" % model["type"])
+                raise web.HTTPError(400, "Unhandled contents type: {}".format(model["type"]))
         except web.HTTPError:
             raise
         except Exception as e:
             self.log.error("Error while saving file: %s %s", path, e, exc_info=True)
-            raise web.HTTPError(500, "Unexpected error while saving file: %s %s" % (path, e))
+            raise web.HTTPError(500, f"Unexpected error while saving file: {path} {e}")
 
         validation_message = None
         if model["type"] == "notebook":
@@ -581,12 +581,12 @@ class FSManager(FileContentsManager):
 
         with self.perm_to_403(path):
             if not self._pyfilesystem_instance.exists(path):
-                raise web.HTTPError(404, "File or directory does not exist: %s" % path)
+                raise web.HTTPError(404, f"File or directory does not exist: {path}")
 
             if self._pyfilesystem_instance.isdir(path):
                 # Don't permanently delete non-empty directories.
                 if self._is_non_empty_dir(path):
-                    raise web.HTTPError(400, "Directory %s not empty" % path)
+                    raise web.HTTPError(400, f"Directory {path} not empty")
                 self.log.debug("Removing directory %s", path)
                 self._pyfilesystem_instance.removetree(path)
             else:
@@ -603,7 +603,7 @@ class FSManager(FileContentsManager):
         with self.perm_to_403(new_path):
             # Should we proceed with the move?
             if self._pyfilesystem_instance.exists(new_path):  # TODO and not samefile(old_os_path, new_os_path):
-                raise web.HTTPError(409, "File already exists: %s" % new_path)
+                raise web.HTTPError(409, f"File already exists: {new_path}")
 
         # Move the file or directory
         try:
@@ -617,4 +617,4 @@ class FSManager(FileContentsManager):
         except web.HTTPError:
             raise
         except Exception as e:
-            raise web.HTTPError(500, "Unknown error renaming file: %s %s" % (old_path, e))
+            raise web.HTTPError(500, f"Unknown error renaming file: {old_path} {e}")

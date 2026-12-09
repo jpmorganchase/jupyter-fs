@@ -48,7 +48,7 @@ def _resolve_path(path, manager_dict):
 
         raise HTTPError(
             404,
-            "Couldn't find manager {mgrName} for {path}".format(mgrName=parts[0], path=path),
+            f"Couldn't find manager {parts[0]} for {path}",
         )
     else:
         # Try to find a sub-manager for the first subdirectory.
@@ -58,7 +58,7 @@ def _resolve_path(path, manager_dict):
 
         raise HTTPError(
             404,
-            "Couldn't find manager {mgrName} for {path}".format(mgrName=parts[0], path=path),
+            f"Couldn't find manager {parts[0]} for {path}",
         )
 
 
@@ -81,7 +81,7 @@ def _get_arg(argname, args, kwargs):
     try:
         return args[0], args[1:]
     except IndexError:
-        raise TypeError("No value passed for %s" % argname)
+        raise TypeError(f"No value passed for {argname}")
 
 
 # Dispatch decorators.
@@ -158,10 +158,7 @@ def path_old_new(method_name, returns_model, sync=False):
             # TODO: Consider supporting this via get+save+delete.
             raise HTTPError(
                 400,
-                "Can't move files between backends yet ({old} -> {new})".format(
-                    old=old_path,
-                    new=new_path,
-                ),
+                f"Can't move files between backends yet ({old_path} -> {new_path})",
             )
         assert new_prefix == old_prefix
         result = getattr(new_mgr, method_name)(old_mgr_path, new_mgr_path, *args, **kwargs)

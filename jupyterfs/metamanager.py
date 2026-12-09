@@ -161,7 +161,7 @@ class MetaManagerShared:
         self._managers = managers
 
         if verbose:
-            print("jupyter-fs initialized: {} file system resources, {} managers".format(len(self.resources), len(self._managers)))
+            print(f"jupyter-fs initialized: {len(self.resources)} file system resources, {len(self._managers)} managers")
 
         return self.resources
 

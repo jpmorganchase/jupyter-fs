@@ -26,7 +26,7 @@ class RootDirUtil:
         self.url = url.rstrip("/")
         self.port = port
 
-        self._endpoint_url = "{}:{}".format(self.url, self.port)
+        self._endpoint_url = f"{self.url}:{self.port}"
 
     def exists(self):
         # check if bucket already exists
