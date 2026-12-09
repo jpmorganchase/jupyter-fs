@@ -58,9 +58,11 @@ class MetaManagerShared:
         self._fsspec_kw = fsspec_kw or {}
         self.initResource(*self._jupyterfsConfig.resources)
 
-    def initResource(self, *resources, options={}):
+    def initResource(self, *resources, options=None):
         """initialize one or more (name, url) tuple representing a PyFilesystem resource specification"""
         # handle options
+        if options is None:
+            options = {}
         cache = options.get("cache", True)
         verbose = options.get("verbose", False)
 
