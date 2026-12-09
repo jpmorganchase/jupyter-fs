@@ -258,18 +258,18 @@ class FSManager(FileContentsManager):
         try:
             # size of file
             size = info.size
-        except (MissingInfoNamespace,):
+        except MissingInfoNamespace:
             size = None
 
         # Use the Unix epoch as a fallback so we don't crash.
         try:
             last_modified = info.modified or EPOCH_START
-        except (MissingInfoNamespace,):
+        except MissingInfoNamespace:
             last_modified = EPOCH_START
 
         try:
             created = info.created or last_modified
-        except (MissingInfoNamespace,):
+        except MissingInfoNamespace:
             created = EPOCH_START
 
         # Create the base model.
