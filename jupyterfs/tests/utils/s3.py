@@ -9,7 +9,7 @@
 import boto3
 import botocore
 
-__all__ = ["aws_access_key_id", "aws_secret_access_key", "RootDirUtil"]
+__all__ = ["RootDirUtil", "aws_access_key_id", "aws_secret_access_key"]
 
 aws_access_key_id = "s3_local"
 aws_secret_access_key = "s3_local"

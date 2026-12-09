@@ -8,12 +8,12 @@
 from tornado.web import HTTPError
 
 __all__ = [
-    "path_first_arg",
-    "path_second_arg",
-    "path_kwarg",
-    "path_old_new",
     "getDrive",
     "isDrive",
+    "path_first_arg",
+    "path_kwarg",
+    "path_old_new",
+    "path_second_arg",
     "stripDrive",
 ]
 

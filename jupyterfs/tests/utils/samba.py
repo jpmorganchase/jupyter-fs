@@ -11,7 +11,7 @@ import socket
 
 from smb.SMBConnection import SMBConnection
 
-__all__ = ["smb_user", "smb_passwd", "RootDirUtil"]
+__all__ = ["RootDirUtil", "smb_passwd", "smb_user"]
 
 smb_user = "smbuser"
 smb_passwd = "smbuser"

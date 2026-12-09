@@ -29,8 +29,8 @@ from .pathutils import (
 
 __all__ = (
     "MetaManager",
-    "SyncMetaManager",
     "MetaManagerHandler",
+    "SyncMetaManager",
 )
 
 
