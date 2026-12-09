@@ -229,22 +229,9 @@ class Test_FSManager_smb_docker_share(_TestBase):
 
     def get_resource(self, resource_type, tmp_path=None):
         if resource_type == "pyfs":
-            uri = "smb://{username}:{passwd}@{host}:{smb_port}/{share}?name-port={name_port}".format(
-                username=samba.smb_user,
-                passwd=samba.smb_passwd,
-                host=test_host_smb_docker_share,
-                share=test_hostname_smb_docker_share,
-                smb_port=test_name_port_smb_docker_share,
-                name_port=test_name_port_smb_docker_nameport,
-            )
+            uri = f"smb://{samba.smb_user}:{samba.smb_passwd}@{test_host_smb_docker_share}:{test_name_port_smb_docker_share}/{test_hostname_smb_docker_share}?name-port={test_name_port_smb_docker_nameport}"
         elif resource_type == "fsspec":
-            uri = "smb://{username}:{passwd}@{host}:{smb_port}/{share}".format(
-                username=samba.smb_user,
-                passwd=samba.smb_passwd,
-                host=test_host_smb_docker_share,
-                share=test_hostname_smb_docker_share,
-                smb_port=test_name_port_smb_docker_share,
-            )
+            uri = f"smb://{samba.smb_user}:{samba.smb_passwd}@{test_host_smb_docker_share}:{test_name_port_smb_docker_share}/{test_hostname_smb_docker_share}"
         return {"url": uri, "type": resource_type}
 
 

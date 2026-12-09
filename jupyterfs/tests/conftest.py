@@ -20,4 +20,4 @@ def pytest_runtest_setup(item):
     platforms_for_test = PLATFORMS.intersection(mark.name for mark in item.iter_markers())
 
     if platforms_for_test and sys.platform not in platforms_for_test:
-        pytest.skip("cannot run on platform %s" % sys.platform)
+        pytest.skip(f"cannot run on platform {sys.platform}")

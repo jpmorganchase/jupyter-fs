@@ -57,7 +57,7 @@ if not hasattr(DoubleBraceTemplate, "get_identifiers"):
                 raise ValueError("Unrecognized named group in pattern", self.pattern)
         return ids
 
-    setattr(DoubleBraceTemplate, "get_identifiers", get_identifiers)
+    DoubleBraceTemplate.get_identifiers = get_identifiers
 
 
 def stdin_prompt(url):

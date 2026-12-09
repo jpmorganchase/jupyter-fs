@@ -1,4 +1,3 @@
-#!/usr/bin/env python
 # *****************************************************************************
 #
 # Copyright (c) 2019, the jupyter-fs authors.
@@ -11,7 +10,7 @@ import socket
 
 from smb.SMBConnection import SMBConnection
 
-__all__ = ["smb_user", "smb_passwd", "RootDirUtil"]
+__all__ = ["RootDirUtil", "smb_passwd", "smb_user"]
 
 smb_user = "smbuser"
 smb_passwd = "smbuser"
@@ -64,13 +63,13 @@ class RootDirUtil:
         self._delete("", conn)
 
     def resource(self):
-        kwargs = dict(
-            username=smb_user,
-            password=smb_passwd,
-            my_name=self.my_name,
-            remote_name=self.hostname,
-            is_direct_tcp=self.direct_tcp,
-        )
+        kwargs = {
+            "username": smb_user,
+            "password": smb_passwd,
+            "my_name": self.my_name,
+            "remote_name": self.hostname,
+            "is_direct_tcp": self.direct_tcp,
+        }
 
         conn = SMBConnection(**kwargs)
 

@@ -29,8 +29,8 @@ from .pathutils import (
 
 __all__ = (
     "MetaManager",
-    "SyncMetaManager",
     "MetaManagerHandler",
+    "SyncMetaManager",
 )
 
 
@@ -49,21 +49,27 @@ class MetaManagerShared:
 
         self.resources = []
         self._default_root_manager = self._jupyterfsConfig.root_manager_class(**self._kwargs)
-        self._managers = dict((("", self._default_root_manager),))
+        self._managers = {
+            "": self._default_root_manager,
+        }
 
         # copy kwargs to pyfs_kw, removing kwargs not relevant to pyfs
         self._pyfs_kw = pyfs_kw or {}
         self._fsspec_kw = fsspec_kw or {}
         self.initResource(*self._jupyterfsConfig.resources)
 
-    def initResource(self, *resources, options={}):
+    def initResource(self, *resources, options=None):
         """initialize one or more (name, url) tuple representing a PyFilesystem resource specification"""
         # handle options
+        if options is None:
+            options = {}
         cache = options.get("cache", True)
         verbose = options.get("verbose", False)
 
         self.resources = []
-        managers = dict((("", self._default_root_manager),))
+        managers = {
+            "": self._default_root_manager,
+        }
 
         for resource in resources:
             # server side resources don't have a default 'auth' key
@@ -74,13 +80,12 @@ class MetaManagerShared:
                 resource["type"] = "fsspec"
                 self.log.warning("Resource %r missing 'type' key, defaulting to 'fsspec'", resource)
 
-            if resource.get("kwargs", None):
-                if isinstance(resource["kwargs"], str):
-                    try:
-                        resource["kwargs"] = json.loads(resource["kwargs"])
-                    except json.JSONDecodeError:
-                        self.log.warning("Resource %r has invalid kwargs, defaulting to '{}'", resource)
-                        resource["kwargs"] = {}
+            if resource.get("kwargs", None) and isinstance(resource["kwargs"], str):
+                try:
+                    resource["kwargs"] = json.loads(resource["kwargs"])
+                except json.JSONDecodeError:
+                    self.log.warning("Resource %r has invalid kwargs, defaulting to '{}'", resource)
+                    resource["kwargs"] = {}
 
             # get deterministic hash of PyFilesystem url
             _hash = md5((resource["url"] + resource["type"]).encode("utf-8")).hexdigest()[:8]
@@ -161,7 +166,7 @@ class MetaManagerShared:
         self._managers = managers
 
         if verbose:
-            print("jupyter-fs initialized: {} file system resources, {} managers".format(len(self.resources), len(self._managers)))
+            print(f"jupyter-fs initialized: {len(self.resources)} file system resources, {len(self._managers)} managers")
 
         return self.resources
 
@@ -227,9 +232,6 @@ class MetaManagerHandler(APIHandler):
 
         return self._jupyterfsConfig
 
-    def _config_changed(self):
-        self._jupyterfsConfig
-
     def _validate_resource(self, resource):
         if self.fsconfig.resource_validators:
             for validator in self.fsconfig.resource_validators:
@@ -276,8 +278,8 @@ class MetaManagerHandler(APIHandler):
         else:
             client_resources = body["resources"]
             valid_resources = list(filter(self._validate_resource, client_resources))
-            if "_addServerside" in options and options["_addServerside"]:
-                resources = list((*self.fsconfig.resources, *valid_resources))
+            if options.get("_addServerside"):
+                resources = [*self.fsconfig.resources, *valid_resources]
             else:
                 resources = valid_resources
 

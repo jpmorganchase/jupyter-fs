@@ -34,14 +34,14 @@ def _url_tokens_pair():
 @pytest.fixture(params=_url_tokens_pair())
 def any_url_token_ask_resource(request):
     url, token_dict = request.param
-    return dict(url=url, tokenDict=token_dict)
+    return {"url": url, "tokenDict": token_dict}
 
 
 @pytest.fixture(params=_url_tokens_pair())
 def any_url_token_env_resource(request):
     url, token_dict = request.param
     with unittest.mock.patch.dict(os.environ, token_dict):
-        yield dict(url=url)
+        yield {"url": url}
 
 
 def test_ensure_ask_validates(any_url_token_ask_resource):

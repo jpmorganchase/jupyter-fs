@@ -39,8 +39,7 @@ class FSSpecManager(FileContentsManager):
             self.root = root
 
             # prune trailing slash
-            if self.root.endswith("/"):
-                self.root = self.root[:-1]
+            self.root = self.root.removesuffix("/")
 
             # Run this once but don't worry about the result,
             # this is just to ensure the connection to the
@@ -99,11 +98,8 @@ class FSSpecManager(FileContentsManager):
         """
         # We treat entries with leading . in the name as hidden (unix convention)
         # We can (and should) check this even if the path does not exist
-        if PurePosixPath(path).name.startswith("."):
-            return True
-
         # TODO PyFilesystem implementation does more, perhaps we should as well
-        return False
+        return PurePosixPath(path).name.startswith(".")
 
     def is_hidden(self, path):
         """Does the API style path correspond to a hidden directory or file?
@@ -190,7 +186,7 @@ class FSSpecManager(FileContentsManager):
         """
         model = self._base_model(path)
 
-        four_o_four = "directory does not exist: %r" % path
+        four_o_four = f"directory does not exist: {path!r}"
 
         if not self.allow_hidden and self.is_hidden(path):
             self.log.debug("Refusing to serve hidden directory %r, via 404 Error", path)
@@ -225,14 +221,14 @@ class FSSpecManager(FileContentsManager):
                 if format == "text":
                     raise web.HTTPError(
                         400,
-                        "%s is not UTF-8 encoded" % path,
+                        f"{path} is not UTF-8 encoded",
                         reason="bad format",
                     )
         return encodebytes(bcontent).decode("ascii"), "base64"
 
     def _read_notebook(self, path, as_version=4):
         """Read a notebook from a path."""
-        nb, format = self._read_file(path, "text")
+        nb, _format = self._read_file(path, "text")
         return nbformat.reads(nb, as_version=as_version)
 
     def _file_model(self, path, content=True, format=None):
@@ -309,7 +305,7 @@ class FSSpecManager(FileContentsManager):
             else:
                 model = self._file_model(path, content=content, format=format)
         except Exception as e:
-            raise web.HTTPError(400, path, reason=str(e))
+            raise web.HTTPError(400, path, reason=str(e)) from e
 
         return model
 
@@ -327,7 +323,7 @@ class FSSpecManager(FileContentsManager):
             else:
                 self._fs.mkdir(path)
         elif not self._fs.isdir(path):
-            raise web.HTTPError(400, "Not a directory: %s" % (path))
+            raise web.HTTPError(400, f"Not a directory: {path}")
         else:
             self.log.debug("Directory %r already exists", path)
 
@@ -350,7 +346,7 @@ class FSSpecManager(FileContentsManager):
                 b64_bytes = content.encode("ascii")
                 bcontent = decodebytes(b64_bytes)
         except Exception as e:
-            raise web.HTTPError(400, "Encoding error saving %s: %s" % (path, e))
+            raise web.HTTPError(400, f"Encoding error saving {path}: {e}") from e
         self._fs.pipe(path, bcontent)
 
     def save(self, model, path=""):
@@ -370,12 +366,12 @@ class FSSpecManager(FileContentsManager):
             elif model["type"] == "directory":
                 self._save_directory(path, model)
             else:
-                raise web.HTTPError(400, "Unhandled contents type: %s" % model["type"])
+                raise web.HTTPError(400, "Unhandled contents type: {}".format(model["type"]))
         except web.HTTPError:
             raise
         except Exception as e:
-            self.log.error("Error while saving file: %s %s", path, e, exc_info=True)
-            raise web.HTTPError(500, "Unexpected error while saving file: %s %s" % (path, e))
+            self.log.exception("Error while saving file: %s", path)
+            raise web.HTTPError(500, f"Unexpected error while saving file: {path} {e}")
 
         validation_message = None
         if model["type"] == "notebook":
@@ -404,7 +400,7 @@ class FSSpecManager(FileContentsManager):
 
         # Should we proceed with the move?
         if self.exists(new_path):  # TODO and not samefile(old_os_path, new_os_path):
-            raise web.HTTPError(409, "File already exists: %s" % new_path)
+            raise web.HTTPError(409, f"File already exists: {new_path}")
 
         # Move the file
         try:
@@ -412,4 +408,4 @@ class FSSpecManager(FileContentsManager):
         except web.HTTPError:
             raise
         except Exception as e:
-            raise web.HTTPError(500, "Unknown error renaming file: %s %s" % (old_path, e))
+            raise web.HTTPError(500, f"Unknown error renaming file: {old_path} {e}") from e

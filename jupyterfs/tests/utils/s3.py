@@ -1,4 +1,3 @@
-#!/usr/bin/env python
 # *****************************************************************************
 #
 # Copyright (c) 2019, the jupyter-fs authors.
@@ -9,7 +8,7 @@
 import boto3
 import botocore
 
-__all__ = ["aws_access_key_id", "aws_secret_access_key", "RootDirUtil"]
+__all__ = ["RootDirUtil", "aws_access_key_id", "aws_secret_access_key"]
 
 aws_access_key_id = "s3_local"
 aws_secret_access_key = "s3_local"
@@ -26,7 +25,7 @@ class RootDirUtil:
         self.url = url.rstrip("/")
         self.port = port
 
-        self._endpoint_url = "{}:{}".format(self.url, self.port)
+        self._endpoint_url = f"{self.url}:{self.port}"
 
     def exists(self):
         # check if bucket already exists
@@ -59,11 +58,11 @@ class RootDirUtil:
             bucket.delete()
 
     def resource(self):
-        boto_kw = dict(
-            aws_access_key_id=aws_access_key_id,
-            aws_secret_access_key=aws_secret_access_key,
+        boto_kw = {
+            "aws_access_key_id": aws_access_key_id,
+            "aws_secret_access_key": aws_secret_access_key,
             # config=botocore.client.Config(signature_version=botocore.UNSIGNED),
-            endpoint_url=self._endpoint_url,
-        )
+            "endpoint_url": self._endpoint_url,
+        }
 
         return boto3.resource("s3", **boto_kw)

@@ -45,7 +45,7 @@ def _load_jupyter_server_extension(serverapp):
         serverapp.log.info("Configuring jupyter-fs manager as the content manager class")
 
     resources_url = "jupyterfs/resources"
-    serverapp.log.info("Installing jupyter-fs resources handler on path %s" % url_path_join(base_url, resources_url))
+    serverapp.log.info("Installing jupyter-fs resources handler on path %s", url_path_join(base_url, resources_url))
     web_app.add_handlers(
         host_pattern,
         [

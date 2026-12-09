@@ -194,6 +194,7 @@ line-length = 150
 [tool.ruff.lint]
 extend-select = [
     "I",
+    "G004",
 ]
 
 [tool.ruff.lint.isort]
