@@ -280,7 +280,7 @@ class MetaManagerHandler(APIHandler):
         else:
             client_resources = body["resources"]
             valid_resources = list(filter(self._validate_resource, client_resources))
-            if "_addServerside" in options and options["_addServerside"]:
+            if options.get("_addServerside"):
                 resources = [*self.fsconfig.resources, *valid_resources]
             else:
                 resources = valid_resources
