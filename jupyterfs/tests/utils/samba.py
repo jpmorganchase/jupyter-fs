@@ -64,13 +64,13 @@ class RootDirUtil:
         self._delete("", conn)
 
     def resource(self):
-        kwargs = dict(
-            username=smb_user,
-            password=smb_passwd,
-            my_name=self.my_name,
-            remote_name=self.hostname,
-            is_direct_tcp=self.direct_tcp,
-        )
+        kwargs = {
+            "username": smb_user,
+            "password": smb_passwd,
+            "my_name": self.my_name,
+            "remote_name": self.hostname,
+            "is_direct_tcp": self.direct_tcp,
+        }
 
         conn = SMBConnection(**kwargs)
 

@@ -19,7 +19,7 @@ class PyFilesystemCheckpoints(GenericFileCheckpoints):
 class NullCheckpoints(Checkpoints):
     def null_checkpoint(self):
         """Return a null checkpoint."""
-        return dict(id="checkpoint", last_modified="")
+        return {"id": "checkpoint", "last_modified": ""}
 
     def create_checkpoint(self, contents_mgr, path):
         """Return a null checkpoint."""

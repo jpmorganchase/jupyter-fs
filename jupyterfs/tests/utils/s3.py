@@ -59,11 +59,11 @@ class RootDirUtil:
             bucket.delete()
 
     def resource(self):
-        boto_kw = dict(
-            aws_access_key_id=aws_access_key_id,
-            aws_secret_access_key=aws_secret_access_key,
+        boto_kw = {
+            "aws_access_key_id": aws_access_key_id,
+            "aws_secret_access_key": aws_secret_access_key,
             # config=botocore.client.Config(signature_version=botocore.UNSIGNED),
-            endpoint_url=self._endpoint_url,
-        )
+            "endpoint_url": self._endpoint_url,
+        }
 
         return boto3.resource("s3", **boto_kw)
