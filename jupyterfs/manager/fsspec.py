@@ -39,8 +39,7 @@ class FSSpecManager(FileContentsManager):
             self.root = root
 
             # prune trailing slash
-            if self.root.endswith("/"):
-                self.root = self.root[:-1]
+            self.root = self.root.removesuffix("/")
 
             # Run this once but don't worry about the result,
             # this is just to ensure the connection to the
