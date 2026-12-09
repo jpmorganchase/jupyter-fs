@@ -370,7 +370,7 @@ class FSSpecManager(FileContentsManager):
         except web.HTTPError:
             raise
         except Exception as e:
-            self.log.error("Error while saving file: %s %s", path, e, exc_info=True)
+            self.log.exception("Error while saving file: %s", path)
             raise web.HTTPError(500, f"Unexpected error while saving file: {path} {e}")
 
         validation_message = None
