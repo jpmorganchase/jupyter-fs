@@ -27,15 +27,12 @@ class NullCheckpoints(Checkpoints):
 
     def restore_checkpoint(self, contents_mgr, checkpoint_id, path):
         """No-op."""
-        pass
 
     def rename_checkpoint(self, checkpoint_id, old_path, new_path):
         """No-op."""
-        pass
 
     def delete_checkpoint(self, checkpoint_id, path):
         """No-op."""
-        pass
 
     def list_checkpoints(self, path):
         """Return an empty list."""
