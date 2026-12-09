@@ -199,7 +199,7 @@ class FSManager(FileContentsManager):
         except PermissionDenied:
             pass  # if we are not allowed to stat the object, we treat it as if it is visible
         except Exception:
-            self.log.exception(f"Failed to check if path is hidden: {path!r}")
+            self.log.exception("Failed to check if path is hidden: %r", path)
         return False
 
     def is_hidden(self, path, info=None):
