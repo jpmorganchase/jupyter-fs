@@ -80,13 +80,12 @@ class MetaManagerShared:
                 resource["type"] = "fsspec"
                 self.log.warning("Resource %r missing 'type' key, defaulting to 'fsspec'", resource)
 
-            if resource.get("kwargs", None):
-                if isinstance(resource["kwargs"], str):
-                    try:
-                        resource["kwargs"] = json.loads(resource["kwargs"])
-                    except json.JSONDecodeError:
-                        self.log.warning("Resource %r has invalid kwargs, defaulting to '{}'", resource)
-                        resource["kwargs"] = {}
+            if resource.get("kwargs", None) and isinstance(resource["kwargs"], str):
+                try:
+                    resource["kwargs"] = json.loads(resource["kwargs"])
+                except json.JSONDecodeError:
+                    self.log.warning("Resource %r has invalid kwargs, defaulting to '{}'", resource)
+                    resource["kwargs"] = {}
 
             # get deterministic hash of PyFilesystem url
             _hash = md5((resource["url"] + resource["type"]).encode("utf-8")).hexdigest()[:8]

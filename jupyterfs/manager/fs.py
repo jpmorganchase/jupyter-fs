@@ -330,15 +330,14 @@ class FSManager(FileContentsManager):
 
             for dir_entry in self._pyfilesystem_instance.scandir(path, namespaces=("basic", "access", "details", "stat")):
                 try:
-                    if self.should_list(dir_entry.name):
-                        if self.allow_hidden or not self._is_path_hidden(dir_entry.make_path(path), dir_entry):
-                            contents.append(
-                                self.get(
-                                    path=f"{path}/{dir_entry.name}",
-                                    content=False,
-                                    info=dir_entry,
-                                )
+                    if self.should_list(dir_entry.name) and (self.allow_hidden or not self._is_path_hidden(dir_entry.make_path(path), dir_entry)):
+                        contents.append(
+                            self.get(
+                                path=f"{path}/{dir_entry.name}",
+                                content=False,
+                                info=dir_entry,
                             )
+                        )
                 except PermissionDenied:
                     pass  # Don't provide clues about protected files
                 except web.HTTPError:
