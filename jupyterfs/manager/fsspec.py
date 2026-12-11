@@ -7,8 +7,13 @@
 #
 import mimetypes
 from base64 import decodebytes, encodebytes
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import PurePosixPath
+from shutil import copyfileobj
+from tempfile import TemporaryFile
+from threading import Lock
+from typing import BinaryIO
 
 import nbformat
 from jupyter_server.services.contents.filemanager import FileContentsManager
@@ -21,6 +26,12 @@ from .common import EPOCH_START, FileSystemLoadError
 __all__ = ("FSSpecManager",)
 
 
+@dataclass
+class _FileUpload:
+    stream: BinaryIO
+    next_chunk: int = 1
+
+
 class FSSpecManager(FileContentsManager):
     root = ""
 
@@ -29,6 +40,8 @@ class FSSpecManager(FileContentsManager):
         import fsspec
 
         self._default_writable = default_writable
+        self._uploads: dict[str, _FileUpload] = {}
+        self._upload_lock = Lock()
         if isinstance(fs, str):
             # normalize osfs url to be compatible with fsspec
             if fs.startswith("osfs://"):
@@ -149,13 +162,12 @@ class FSSpecManager(FileContentsManager):
         path = self._normalize_path(path)
         return self._fs.exists(path)
 
-    def _base_model(self, path):
-        """Build the common base of a contents model"""
+    def _base_model(self, path, info=None):
+        """Build the common base of a contents model."""
 
-        try:
-            model = self._fs.info(path).copy()
-        except FileNotFoundError:
-            model = {"type": "file", "size": 0}
+        if info is None:
+            info = self._fs.info(path)
+        model = info.copy()
         model["name"] = path.rstrip("/").rsplit("/", 1)[-1]
         model["path"] = path.replace(self.root, "", 1)
         if "LastModified" in model:
@@ -193,8 +205,17 @@ class FSSpecManager(FileContentsManager):
             raise web.HTTPError(404, four_o_four)
 
         if content:
-            files = self._fs.ls(path, detail=True, refresh=True)
-            model["content"] = [self._base_model(f["name"]) for f in files if self.allow_hidden or not self.is_hidden(f["name"])]
+            entries = []
+            for entry in self._fs.ls(path, detail=True, refresh=True):
+                entry_path = entry["name"]
+                if not self.allow_hidden and self.is_hidden(entry_path):
+                    continue
+                try:
+                    entries.append(self._base_model(entry_path))
+                except FileNotFoundError:
+                    # An entry can disappear between listing the directory and reading its metadata.
+                    continue
+            model["content"] = entries
             model["format"] = "json"
         return model
 
@@ -209,6 +230,8 @@ class FSSpecManager(FileContentsManager):
         """
         try:
             bcontent = self._fs.cat(path)
+        except FileNotFoundError:
+            raise
         except OSError as e:
             raise web.HTTPError(400, path, reason=str(e))
 
@@ -261,21 +284,7 @@ class FSSpecManager(FileContentsManager):
         if content is requested, the notebook content will be populated
         as a JSON structure (not double-serialized)
         """
-        try:
-            model = self._base_model(path)
-        except FileNotFoundError:
-            # bare model
-            model = {}
-            model["name"] = path.rsplit("/", 1)[-1]
-            model["path"] = path
-            model["last_modified"] = EPOCH_START
-            model["created"] = EPOCH_START
-            model["content"] = None
-            model["format"] = None
-            model["mimetype"] = None
-            model["size"] = 0
-            model["writable"] = True
-
+        model = self._base_model(path)
         model["type"] = "notebook"
         if content:
             nb = self._read_notebook(path, as_version=4)
@@ -304,6 +313,10 @@ class FSSpecManager(FileContentsManager):
                 model = self._notebook_model(path, content=content)
             else:
                 model = self._file_model(path, content=content, format=format)
+        except FileNotFoundError as e:
+            raise web.HTTPError(404, f"No such file or directory: {path}") from e
+        except web.HTTPError:
+            raise
         except Exception as e:
             raise web.HTTPError(400, path, reason=str(e)) from e
 
@@ -332,7 +345,7 @@ class FSSpecManager(FileContentsManager):
         s = nbformat.writes(nb, version=nbformat.NO_CONVERT)
         self._fs.pipe(path, s.encode())
 
-    def _save_file(self, path, content, format):
+    def _save_file(self, path, content, format, chunk=None):
         """Save content of a generic file."""
         if format not in {"text", "base64"}:
             raise web.HTTPError(
@@ -347,13 +360,60 @@ class FSSpecManager(FileContentsManager):
                 bcontent = decodebytes(b64_bytes)
         except Exception as e:
             raise web.HTTPError(400, f"Encoding error saving {path}: {e}") from e
-        self._fs.pipe(path, bcontent)
+        with self._upload_lock:
+            if chunk is not None:
+                return self._save_file_chunk(path, bcontent, chunk)
+            self._fs.pipe(path, bcontent)
+            previous = self._uploads.pop(path, None)
+            if previous is not None:
+                previous.stream.close()
+
+    def _save_file_chunk(self, path, content, chunk):
+        # Stage uploads locally so the backend only needs to write the completed file.
+        if chunk == 1:
+            upload = _FileUpload(TemporaryFile(mode="w+b"))
+            previous = self._uploads.get(path)
+            self._uploads[path] = upload
+            if previous is not None:
+                previous.stream.close()
+        else:
+            upload = self._uploads.get(path)
+
+        if upload is None or (chunk != -1 and chunk != upload.next_chunk):
+            raise web.HTTPError(409, f"Unexpected upload chunk {chunk} for {path}")
+
+        previous_size = upload.stream.tell()
+        try:
+            upload.stream.write(content)
+            if chunk == -1:
+                upload.stream.seek(0)
+                with self._fs.open(path, "wb") as output:
+                    copyfileobj(upload.stream, output)
+        except Exception:
+            # Leave earlier chunks available if the caller retries a failed write.
+            upload.stream.seek(previous_size)
+            upload.stream.truncate()
+            raise
+
+        if chunk == -1:
+            self._uploads.pop(path).stream.close()
+            return None
+
+        upload.next_chunk += 1
+        return upload.stream.tell()
 
     def save(self, model, path=""):
         """Save the file model and return the model with no content."""
         path = self._normalize_path(path)
+        chunk = model.get("chunk")
+        if chunk is not None:
+            if model["type"] != "file":
+                raise web.HTTPError(400, "Only files support chunked uploads")
+            if type(chunk) is not int or chunk == 0 or chunk < -1:
+                raise web.HTTPError(400, "Invalid upload chunk number")
 
-        self.run_pre_save_hook(model=model, path=path)
+        if chunk in (None, 1):
+            self.run_pre_save_hook(model=model, path=path)
 
         try:
             if model["type"] == "notebook":
@@ -361,8 +421,9 @@ class FSSpecManager(FileContentsManager):
                 self.check_and_sign(nb, path)
                 self._save_notebook(path, nb)
             elif model["type"] == "file":
-                # Missing format will be handled internally by _save_file.
-                self._save_file(path, model["content"], model.get("format"))
+                size = self._save_file(path, model["content"], model.get("format"), chunk)
+                if size is not None:
+                    return self._base_model(path, {"type": "file", "size": size})
             elif model["type"] == "directory":
                 self._save_directory(path, model)
             else:
