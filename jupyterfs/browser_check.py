@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # This file reproduces https://github.com/jupyterlab/jupyterlab/blob/master/jupyterlab/browser_check.py
 # but patch the global `here` to use the local browser-test.js
 import os

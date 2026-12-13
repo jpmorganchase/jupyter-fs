@@ -20,5 +20,3 @@ EPOCH_START = datetime(1970, 1, 1, 0, 0, tzinfo=tz.UTC)
 
 class FileSystemLoadError(RuntimeError):
     """Raised when a filesystem cannot be loaded."""
-
-    pass

@@ -15,12 +15,12 @@ from .metamanager import MetaManager, SyncMetaManager
 __version__ = "1.2.1"
 
 __all__ = (
+    "MetaManager",
+    "SyncMetaManager",
     "_jupyter_labextension_paths",
     "_jupyter_server_extension_points",
     "fs",
     "fs_instance",
-    "MetaManager",
-    "SyncMetaManager",
 )
 
 HERE = Path(__file__).parent.resolve()
