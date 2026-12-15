@@ -275,6 +275,31 @@ def test_listing_propagates_backend_error_during_metadata_fallback(monkeypatch, 
             FSManager(filesystem).get("")
 
 
+@pytest.mark.parametrize("fallback", [False, True])
+@pytest.mark.parametrize("error", [RemoteConnectionError, OperationTimeout])
+def test_listing_propagates_backend_error_after_metadata_lookup(monkeypatch, error, fallback):
+    with MemoryFS() as filesystem:
+        filesystem.writetext("healthy", "healthy")
+        original_getsyspath = filesystem.getsyspath
+
+        def getsyspath(path):
+            if path.strip("/") == "healthy":
+                raise error(path)
+            return original_getsyspath(path)
+
+        def failed_scandir(path, namespaces=None, page=None):
+            raise ResourceNotFound(path)
+
+        monkeypatch.setattr(filesystem, "getsyspath", getsyspath)
+        if fallback:
+            monkeypatch.setattr(filesystem, "scandir", failed_scandir)
+
+        # Metadata was found, but constructing the child model lost the backend.
+        # Returning an empty, successful listing would hide the readable entry.
+        with pytest.raises(error):
+            FSManager(filesystem).get("")
+
+
 def test_child_metadata_error_classifier():
     assert _is_child_metadata_listing_error(ResourceNotFound(""))
     assert _is_child_metadata_listing_error(PermissionDenied(""))

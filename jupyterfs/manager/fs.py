@@ -377,9 +377,9 @@ class FSManager(FileContentsManager):
                     # us from listing other entries
                     pass
                 except Exception as e:
-                    # A transport failure while retrieving fallback metadata
-                    # makes the listing incomplete, not just one child unreadable.
-                    if dir_entry is None and isinstance(e, (RemoteConnectionError, OperationTimeout)):
+                    # A backend failure invalidates the listing, including
+                    # after metadata lookup while constructing the child model.
+                    if isinstance(e, (RemoteConnectionError, OperationTimeout)):
                         raise
                     self.log.warning("Error stat-ing %s: %s", entry_path, e)
 
