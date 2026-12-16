@@ -14,8 +14,8 @@ __all__ = [
     "path_kwarg",
     "path_old_new",
     "path_second_arg",
-    "stripDrive",
     "rootDrivePath",
+    "stripDrive",
 ]
 
 # A reference implementation
