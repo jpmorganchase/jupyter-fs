@@ -86,7 +86,7 @@ async def test_client_creation_disallowed(tmp_path, jp_fetch, jp_server_config, 
 async def test_client_creation_disallowed_retains_server_config(tmp_path, jp_fetch, jp_server_config, fs):
     cc = ContentsClient(jp_fetch)
     resources = await cc.set_resources([{"name": "test-2", "url": f"{fs}://{tmp_path.as_posix()}"}])
-    names = set(map(lambda r: r["name"], resources))
+    names = {r["name"] for r in resources}
     assert names == {"test-server-config"}
 
 
@@ -173,7 +173,7 @@ async def test_resource_validators_no_auth(tmp_path, jp_fetch, jp_server_config,
             {"name": "invalid-2", "url": f"{fs}://:pwd@{tmp_path.as_posix()}"},
         ]
     )
-    names = set(map(lambda r: r["name"], resources))
+    names = {r["name"] for r in resources}
     assert names == {"valid-1", "valid-2"}
 
 

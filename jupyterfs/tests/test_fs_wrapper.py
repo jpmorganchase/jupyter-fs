@@ -8,12 +8,12 @@ from jupyterfs import fs, fs_instance
 
 @pytest.fixture
 def pyfs_instance():
-    return fs(f"osfs://{str(Path(__file__).parent.resolve())}", "pyfs")
+    return fs(f"osfs://{Path(__file__).parent.resolve()!s}", "pyfs")
 
 
 @pytest.fixture
 def fsspec_instance():
-    return fs(f"local://{str(Path(__file__).parent.resolve())}", "fsspec")
+    return fs(f"local://{Path(__file__).parent.resolve()!s}", "fsspec")
 
 
 class TestFSWrapper:
@@ -36,7 +36,7 @@ class TestFSWrapper:
         assert (tmp_path / "nested" / "sample.txt").read_text(encoding="utf-8") == "local file content"
 
     @pytest.mark.parametrize(
-        "fs_url,type", [(f"osfs://{str(Path(__file__).parent.resolve())}", "pyfs"), (f"local://{str(Path(__file__).parent.resolve())}", "fsspec")]
+        "fs_url,type", [(f"osfs://{Path(__file__).parent.resolve()!s}", "pyfs"), (f"local://{Path(__file__).parent.resolve()!s}", "fsspec")]
     )
     def test_methods(self, fs_url, type):
         inst = fs(fs_url=fs_url, type=type)
