@@ -103,7 +103,7 @@ class FSWrapper:
         path = self._wrap_path(path)
         if self.type == "pyfs":
             return self.fs.listdir(path)
-        return [_.replace(self.root, "").replace("/./", "") for _ in self.fs.ls(path)]
+        return [_.replace(self.root, "").replace("/./", "") for _ in self.fs.ls(path, detail=False)]
 
     def ls(self, path):
         return self.listdir(path)

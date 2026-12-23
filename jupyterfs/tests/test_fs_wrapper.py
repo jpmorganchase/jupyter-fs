@@ -36,3 +36,10 @@ class TestFSWrapper:
         assert pyfs_instance.open("test_fs_wrapper.py").read() == fsspec_instance.open("test_fs_wrapper.py").read()
         assert pyfs_instance.ls(".") == fsspec_instance.ls(".")
         assert pyfs_instance.listdir(".") == fsspec_instance.listdir(".")
+
+    @pytest.mark.parametrize("protocol", ["local", "memory"])
+    def test_list_files_by_name(self, protocol, tmp_path):
+        inst = fs(f"{protocol}://{tmp_path.as_posix()}")
+        inst.write_text("raw.csv", "one")
+        assert inst.listdir("") == ["/raw.csv"]
+        assert inst.ls("") == ["/raw.csv"]
