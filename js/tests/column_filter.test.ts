@@ -6,13 +6,17 @@
  * the Apache License 2.0.  The full license can be found in the LICENSE file.
  *
  */
+import { FilterPatterns } from "@tree-finder/base";
+
 import {
   matchLastModifiedFilter,
   matchSizeFilter,
   parseComparisonPattern,
   parseFilterDate,
   parseSizeToBytes,
+  patchContentsModelFiltering,
 } from "../src/column_filter";
+import { ContentsProxy } from "../src/contents_proxy";
 
 describe("parseComparisonPattern", () => {
   it("parses comparison operators", () => {
@@ -28,6 +32,11 @@ describe("parseSizeToBytes", () => {
     expect(parseSizeToBytes("1 KiB")).toBe(1024);
     expect(parseSizeToBytes("2 MB")).toBe(2_000_000);
   });
+
+  it("rejects negative byte magnitudes", () => {
+    expect(parseSizeToBytes("-500 B")).toBe(null);
+    expect(parseSizeToBytes("-1 KiB")).toBe(null);
+  });
 });
 
 describe("matchSizeFilter", () => {
@@ -40,6 +49,10 @@ describe("matchSizeFilter", () => {
     expect(matchSizeFilter(2048, ">1 KiB")).toBe(true);
     expect(matchSizeFilter(512, ">1 KiB")).toBe(false);
     expect(matchSizeFilter(1000, "<=1 KB")).toBe(true);
+  });
+
+  it("does not treat negative comparison targets as byte filters", () => {
+    expect(matchSizeFilter(0, "> -500 B")).toBe(false);
   });
 
   it("rejects missing sizes unless pattern is empty", () => {
@@ -65,5 +78,29 @@ describe("parseFilterDate", () => {
   it("parses ISO date strings", () => {
     const date = parseFilterDate("2024-05-01");
     expect(date?.getUTCFullYear()).toBe(2024);
+  });
+});
+
+describe("patchContentsModelFiltering", () => {
+  it("ignores expand when the row index is out of bounds", async () => {
+    const requestDraw = jest.fn();
+    const rootExpand = jest.fn().mockResolvedValue(undefined);
+    const model = {
+      pathDepth: 0,
+      requestDraw,
+      _contents: [] as [],
+      _filterPatterns: new FilterPatterns<ContentsProxy.IJupyterContentRow>(),
+      _parentMap: new WeakMap<
+        ContentsProxy.IJupyterContentRow,
+        ContentsProxy.IJupyterContentRow
+      >(),
+      _root: { expand: rootExpand },
+      _sortStates: {} as import("@tree-finder/base").SortStates<ContentsProxy.IJupyterContentRow>,
+    } as unknown as Parameters<typeof patchContentsModelFiltering>[0];
+
+    patchContentsModelFiltering(model);
+
+    await expect(model.expand(0)).resolves.toBeUndefined();
+    expect(requestDraw).not.toHaveBeenCalled();
   });
 });

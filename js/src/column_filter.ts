@@ -60,7 +60,7 @@ export function parseSizeToBytes(text: string): number | null {
   }
 
   const magnitude = Number(unitMatch[1]);
-  if (Number.isNaN(magnitude)) {
+  if (Number.isNaN(magnitude) || magnitude < 0) {
     return null;
   }
 
@@ -302,6 +302,9 @@ export function patchContentsModelFiltering(
 
   model.expand = async (rix: number) => {
     const content = m._contents[rix];
+    if (!content) {
+      return;
+    }
     await content.expand();
     for (const child of (await content?.getChildren()) ?? []) {
       m._parentMap.set(child.row, content.row);
