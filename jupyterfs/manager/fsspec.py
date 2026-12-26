@@ -7,18 +7,19 @@
 #
 import mimetypes
 from base64 import decodebytes, encodebytes
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import PurePosixPath
 from shutil import copyfileobj
 from tempfile import TemporaryFile
-from threading import Lock
+from threading import Lock, Timer
+from time import monotonic
 from typing import BinaryIO
 
 import nbformat
 from jupyter_server.services.contents.filemanager import FileContentsManager
 from tornado import web
-from traitlets import default
+from traitlets import Float, default
 
 from .checkpoints import NullCheckpoints
 from .common import EPOCH_START, FileSystemLoadError
@@ -30,10 +31,12 @@ __all__ = ("FSSpecManager",)
 class _FileUpload:
     stream: BinaryIO
     next_chunk: int = 1
+    last_activity: float = field(default_factory=lambda: monotonic())
 
 
 class FSSpecManager(FileContentsManager):
     root = ""
+    upload_idle_timeout = Float(3600, min=1, config=True, help="Seconds of inactivity before discarding a staged upload.")
 
     def __init__(self, fs, *args, default_writable=True, parent=None, **kwargs):
         super().__init__(parent=parent)
@@ -42,6 +45,8 @@ class FSSpecManager(FileContentsManager):
         self._default_writable = default_writable
         self._uploads: dict[str, _FileUpload] = {}
         self._upload_lock = Lock()
+        self._upload_timer: Timer | None = None
+        self._uploads_closed = False
         if isinstance(fs, str):
             # normalize osfs url to be compatible with fsspec
             if fs.startswith("osfs://"):
@@ -345,6 +350,39 @@ class FSSpecManager(FileContentsManager):
         s = nbformat.writes(nb, version=nbformat.NO_CONVERT)
         self._fs.pipe(path, s.encode())
 
+    def _expire_uploads_locked(self):
+        """Discard expired uploads while holding the upload lock."""
+        now = monotonic()
+        expired = [path for path, upload in self._uploads.items() if now - upload.last_activity >= self.upload_idle_timeout]
+        for path in expired:
+            self._uploads.pop(path).stream.close()
+
+    def _schedule_upload_cleanup_locked(self):
+        # At most one timer per manager, and no timer until an upload exists.
+        if self._uploads and self._upload_timer is None:
+            timer = Timer(min(60, self.upload_idle_timeout), self._cleanup_uploads)
+            timer.daemon = True
+            self._upload_timer = timer
+            timer.start()
+
+    def _cleanup_uploads(self):
+        """Release abandoned staged uploads even when no further saves arrive."""
+        with self._upload_lock:
+            self._upload_timer = None
+            self._expire_uploads_locked()
+            self._schedule_upload_cleanup_locked()
+
+    def close(self):
+        """Release all staged uploads when this manager is retired."""
+        with self._upload_lock:
+            self._uploads_closed = True
+            if self._upload_timer is not None:
+                self._upload_timer.cancel()
+                self._upload_timer = None
+            for upload in self._uploads.values():
+                upload.stream.close()
+            self._uploads.clear()
+
     def _save_file(self, path, content, format, chunk=None):
         """Save content of a generic file."""
         if format not in {"text", "base64"}:
@@ -361,8 +399,14 @@ class FSSpecManager(FileContentsManager):
         except Exception as e:
             raise web.HTTPError(400, f"Encoding error saving {path}: {e}") from e
         with self._upload_lock:
+            if self._uploads_closed:
+                raise web.HTTPError(503, "Contents manager is closed")
+            self._expire_uploads_locked()
             if chunk is not None:
-                return self._save_file_chunk(path, bcontent, chunk)
+                try:
+                    return self._save_file_chunk(path, bcontent, chunk)
+                finally:
+                    self._schedule_upload_cleanup_locked()
             self._fs.pipe(path, bcontent)
             previous = self._uploads.pop(path, None)
             if previous is not None:
@@ -371,7 +415,8 @@ class FSSpecManager(FileContentsManager):
     def _save_file_chunk(self, path, content, chunk):
         # Stage uploads locally so the backend only needs to write the completed file.
         if chunk == 1:
-            upload = _FileUpload(TemporaryFile(mode="w+b"))
+            # The stream must outlive this request and is closed on completion or cleanup.
+            upload = _FileUpload(TemporaryFile(mode="w+b"))  # noqa: SIM115
             previous = self._uploads.get(path)
             self._uploads[path] = upload
             if previous is not None:
@@ -394,6 +439,8 @@ class FSSpecManager(FileContentsManager):
             upload.stream.seek(previous_size)
             upload.stream.truncate()
             raise
+        finally:
+            upload.last_activity = monotonic()
 
         if chunk == -1:
             self._uploads.pop(path).stream.close()

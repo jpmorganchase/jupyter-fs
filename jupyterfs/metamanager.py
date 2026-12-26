@@ -162,6 +162,11 @@ class MetaManagerShared:
 
             self.resources.append(newResource)
 
+        # Retire removed/replaced fsspec managers, but preserve cached ones.
+        for key, manager in self._managers.items():
+            if isinstance(manager, FSSpecManager) and managers.get(key) is not manager:
+                manager.close()
+
         # replace existing contents managers with new
         self._managers = managers
 
