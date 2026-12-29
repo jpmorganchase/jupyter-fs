@@ -183,3 +183,12 @@ async def test_basic_sanity_check(tmp_path, jp_fetch, jp_server_config):
     cc = ContentsClient(jp_fetch)
     resources = await cc.get("/")
     assert resources["type"] == "directory"
+
+
+@pytest.mark.parametrize("base_config", [base_config, sync_base_config])
+async def test_client_resource_names(tmp_path, jp_fetch, jp_server_config):
+    cc = ContentsClient(jp_fetch)
+    valid = ["Team 1", "local_test-2", "Équipe", "E\u0301quipe", "資料", "हिन्दी", "मराठी", ""]
+    invalid = ["a/b", "a:b", "a.b", "a\tb", "a\n", "a!", "\u0301a", "a-\u0301", None, 5]
+    resources = await cc.set_resources([{"name": name, "url": f"local://{tmp_path.as_posix()}", "type": "fsspec"} for name in valid + invalid])
+    assert [r["name"] for r in resources] == valid

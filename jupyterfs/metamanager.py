@@ -7,6 +7,7 @@
 #
 import json
 import re
+import unicodedata
 from hashlib import md5
 
 from jupyter_server.base.handlers import APIHandler
@@ -221,6 +222,21 @@ class MetaManager(MetaManagerShared, AsyncContentsManager):
     delete_checkpoint = path_second_arg("delete_checkpoint", "checkpoint_id", False, sync=False)
 
 
+def _valid_resource_name(name):
+    if not isinstance(name, str):
+        return False
+
+    # Allow combining marks as part of a letter, but not on their own.
+    after_letter = False
+    for char in name:
+        if after_letter and unicodedata.category(char) in ("Mn", "Mc"):
+            continue
+        if not char.isalnum() and char not in " -_":
+            return False
+        after_letter = char.isalpha()
+    return True
+
+
 class MetaManagerHandler(APIHandler):
     _jupyterfsConfig = None
 
@@ -233,6 +249,13 @@ class MetaManagerHandler(APIHandler):
         return self._jupyterfsConfig
 
     def _validate_resource(self, resource):
+        if not isinstance(resource, dict):
+            raise web.HTTPError(400, "Resources must be a list of dicts")
+
+        if not _valid_resource_name(resource.get("name", "")):
+            self.log.warning("Resource names may contain only letters, numbers, spaces, dashes and underscores")
+            return False
+
         if self.fsconfig.resource_validators:
             for validator in self.fsconfig.resource_validators:
                 if re.fullmatch(validator, resource["url"]) is not None:
