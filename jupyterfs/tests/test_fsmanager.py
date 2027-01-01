@@ -282,3 +282,98 @@ class Test_FSManager_smb_docker_share(_TestBase):
 #             )
 
 #        yield uri
+
+
+class Test_FSManager_delete_to_trash:
+    """Tests for the delete_to_trash functionality."""
+
+    def setup_method(self, method):
+        """Create a temporary test directory for each test."""
+        import tempfile
+        self.tmpdir = tempfile.mkdtemp()
+        self.test_file = os.path.join(self.tmpdir, "test_delete.txt")
+        self.test_dir = os.path.join(self.tmpdir, "test_delete_dir")
+        os.makedirs(self.test_dir)
+        with open(self.test_file, "w") as f:
+            f.write("test content")
+        with open(os.path.join(self.test_dir, "nested.txt"), "w") as f:
+            f.write("nested content")
+
+    def teardown_method(self, method):
+        """Clean up the temporary test directory."""
+        shutil.rmtree(self.tmpdir, ignore_errors=True)
+
+    def test_delete_file_normal_deletes_file(self):
+        """Test that delete_file works normally when delete_to_trash is False (default)."""
+        from jupyterfs.manager.fsspec import FSSpecManager
+
+        manager = FSSpecManager(f"file://{self.tmpdir}")
+        manager.delete_to_trash = False
+
+        # Verify file exists
+        assert os.path.exists(self.test_file)
+
+        # Delete file
+        manager.delete_file("test_delete.txt")
+
+        # Verify file is deleted
+        assert not os.path.exists(self.test_file)
+
+    def test_delete_file_with_trash_moves_to_trash(self):
+        """Test that delete_file moves file to trash when delete_to_trash is True on local fs."""
+        from jupyterfs.manager.fsspec import FSSpecManager
+
+        manager = FSSpecManager(f"file://{self.tmpdir}")
+        manager.delete_to_trash = True
+
+        # Verify file exists
+        assert os.path.exists(self.test_file)
+
+        # Delete file
+        manager.delete_file("test_delete.txt")
+
+        # File should be moved to trash (not exist in original location)
+        assert not os.path.exists(self.test_file)
+
+    def test_delete_directory_with_trash_moves_to_trash(self):
+        """Test that delete_file moves directory to trash when delete_to_trash is True."""
+        from jupyterfs.manager.fsspec import FSSpecManager
+
+        manager = FSSpecManager(f"file://{self.tmpdir}")
+        manager.delete_to_trash = True
+
+        # Verify directory exists
+        assert os.path.isdir(self.test_dir)
+
+        # Delete directory
+        manager.delete_file("test_delete_dir")
+
+        # Directory should be moved to trash (not exist in original location)
+        assert not os.path.isdir(self.test_dir)
+
+    def test_delete_nonexistent_file_raises_404(self):
+        """Test that deleting a non-existent file raises HTTPError 404."""
+        from jupyterfs.manager.fsspec import FSSpecManager
+        from tornado import web
+
+        manager = FSSpecManager(f"file://{self.tmpdir}")
+
+        with pytest.raises(web.HTTPError) as exc_info:
+            manager.delete_file("nonexistent.txt")
+
+        assert exc_info.value.status_code == 404
+
+    def test_delete_to_trash_trait_default_false(self):
+        """Test that delete_to_trash trait defaults to False for backward compatibility."""
+        from jupyterfs.manager.fsspec import FSSpecManager
+
+        manager = FSSpecManager(f"file://{self.tmpdir}")
+        assert manager.delete_to_trash is False
+
+    def test_delete_to_trash_can_be_set_to_true(self):
+        """Test that delete_to_trash trait can be set to True."""
+        from jupyterfs.manager.fsspec import FSSpecManager
+
+        manager = FSSpecManager(f"file://{self.tmpdir}")
+        manager.delete_to_trash = True
+        assert manager.delete_to_trash is True

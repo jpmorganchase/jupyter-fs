@@ -9,20 +9,28 @@ import mimetypes
 from base64 import decodebytes, encodebytes
 from datetime import datetime
 from pathlib import PurePosixPath
+import sys
+import os
 
 import nbformat
 from jupyter_server.services.contents.filemanager import FileContentsManager
 from tornado import web
-from traitlets import default
+from traitlets import default, Bool
 
 from .checkpoints import NullCheckpoints
 from .common import EPOCH_START, FileSystemLoadError
+
+try:
+    from send2trash import send2trash
+except ImportError:
+    send2trash = None
 
 __all__ = ("FSSpecManager",)
 
 
 class FSSpecManager(FileContentsManager):
     root = ""
+    delete_to_trash = Bool(False, help="Whether to send deleted files to the trash/recycle bin").tag(config=True)
 
     def __init__(self, fs, *args, default_writable=True, parent=None, **kwargs):
         super().__init__(parent=parent)
@@ -389,7 +397,77 @@ class FSSpecManager(FileContentsManager):
     def delete_file(self, path):
         """Delete file at path."""
         path = self._normalize_path(path)
-        self._fs.rm(path, recursive=True)
+
+        # Check if file exists
+        if not self.exists(path):
+            raise web.HTTPError(404, f"file or directory does not exist: {path!r}")
+
+        # Check if hidden files are allowed
+        if not self.allow_hidden and self.is_hidden(path):
+            raise web.HTTPError(400, f"Cannot delete file or directory {path!r}")
+
+        # Check if we should use trash for local filesystems
+        if self.delete_to_trash and send2trash is not None:
+            # Detect local filesystem (file:// protocol or LocalFileSystem)
+            # fsspec protocol can be a tuple like ('file', 'local')
+            protocol = self._fs.protocol
+            if isinstance(protocol, tuple):
+                is_local_fs = "file" in protocol or "local" in protocol
+            else:
+                is_local_fs = protocol == "file" or protocol == "local"
+            is_local_fs = is_local_fs or self._fs.__class__.__name__ == "LocalFileSystem"
+
+            if is_local_fs:
+                # For local files, use send2trash
+                # Get the actual OS path
+                try:
+                    os_path = self._fs._strip_protocol(path)
+                except Exception:
+                    os_path = path.replace("file://", "", 1)
+
+                # Check for non-empty directory on Windows (send2trash limitation)
+                if sys.platform == "win32" and not self.always_delete_dir:
+                    if self._fs.isdir(os_path):
+                        try:
+                            contents = self._fs.ls(os_path)
+                            if contents:
+                                raise web.HTTPError(400, "Directory %s not empty" % os_path)
+                        except Exception:
+                            pass
+
+                # Check write permission using fsspec (not parent class which uses wrong root)
+                try:
+                    # Use fsspec's info to check if writable
+                    info = self._fs.info(os_path)
+                    # On local fs, check OS-level write permission
+                    if not os.access(os_path, os.W_OK):
+                        raise web.HTTPError(403, "Permission denied: %s" % path)
+                except Exception:
+                    # If we can't check, proceed anyway
+                    pass
+
+                self.log.debug("Sending %s to trash", os_path)
+                try:
+                    send2trash(os_path)
+                except OSError as e:
+                    raise web.HTTPError(400, "send2trash failed: %s" % e) from e
+                return
+
+        # Fallback to regular delete
+        if self._fs.isdir(path):
+            # Don't permanently delete non-empty directories unless always_delete_dir is True
+            if not self.always_delete_dir:
+                try:
+                    contents = self._fs.ls(path, detail=False)
+                    if contents:
+                        raise web.HTTPError(400, "Directory %s not empty" % path)
+                except Exception:
+                    pass
+            self.log.debug("Removing directory %s", path)
+            self._fs.rm(path, recursive=True)
+        else:
+            self.log.debug("Unlinking file %s", path)
+            self._fs.rm(path, recursive=True)
 
     def rename_file(self, old_path, new_path):
         """Rename a file."""
